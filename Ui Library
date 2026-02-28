@@ -1,0 +1,314 @@
+--[[
+    SyncUI v2 (Refactored from Stellar)
+    Original Design: Futuristic Control Center
+]]
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local TS = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+
+local LP = Players.LocalPlayer
+local PlayerGui = LP:WaitForChild("PlayerGui")
+
+-- [[ THEME MANAGER ]] --
+local CurrentTheme = {
+    Background = Color3.fromRGB(15, 15, 16),
+    Panel = Color3.fromRGB(20, 20, 22),
+    Accent = Color3.fromRGB(0, 255, 200),
+    Text = Color3.fromRGB(240, 240, 240),
+    SubText = Color3.fromRGB(160, 160, 160),
+    ComponentBg = Color3.fromRGB(30, 30, 32)
+}
+
+-- [[ UTILITY FUNCTIONS ]] --
+local function Create(className, properties, parent)
+    local instance = Instance.new(className)
+    for i, v in pairs(properties) do instance[i] = v end
+    instance.Parent = parent
+    return instance
+end
+
+local function Tween(object, time, easing, properties)
+    local tween = TS:Create(object, TweenInfo.new(time, easing, Enum.EasingDirection.Out), properties)
+    tween:Play()
+    return tween
+end
+
+local function CreateRounded(Parent, Size)
+    local Rounded = Instance.new("UICorner")
+    Rounded.CornerRadius = UDim.new(0, Size)
+    Rounded.Parent = Parent
+end
+
+local function MakeDraggable(topbarobject, object)
+    local Dragging = nil; local DragInput = nil; local DragStart = nil; local StartPosition = nil;
+    topbarobject.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            Dragging = true; DragStart = input.Position; StartPosition = object.Position;
+        end
+    end)
+    topbarobject.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            DragInput = input;
+        end
+    end)
+    UIS.InputChanged:Connect(function(input)
+        if input == DragInput and Dragging then
+            local Delta = input.Position - DragStart;
+            object.Position = UDim2.new(StartPosition.X.Scale, StartPosition.X.Offset + Delta.X, StartPosition.Y.Scale, StartPosition.Y.Offset + Delta.Y);
+        end
+    end)
+    UIS.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            Dragging = false;
+        end
+    end)
+end
+
+-- [[ SYNCUI CORE ]] --
+local SyncUI = {}
+
+-- [[ NOTIFICATION SYSTEM ]] --
+function SyncUI:Notify(config)
+    local title = config.Title or "SyncUI"
+    local message = config.Message or ""
+    local duration = config.Duration or 3
+
+    local gui = CoreGui:FindFirstChild("SyncUI_Notifications") or Create("ScreenGui", {Name = "SyncUI_Notifications", ResetOnSpawn = false}, CoreGui)
+    
+    local toast = Create("Frame", {
+        Size = UDim2.new(0, 280, 0, 70),
+        Position = UDim2.new(1, 10, 1, -10),
+        BackgroundColor3 = CurrentTheme.Panel,
+        BorderSizePixel = 0,
+        Parent = gui,
+        ClipsDescendants = true
+    })
+    CreateRounded(toast, 4)
+    
+    -- Accent Line
+    Create("Frame", {
+        Size = UDim2.new(0, 2, 1, 0),
+        BackgroundColor3 = CurrentTheme.Accent,
+        BorderSizePixel = 0,
+        Parent = toast
+    })
+
+    Create("TextLabel", {
+        Size = UDim2.new(1, -20, 0, 25),
+        Position = UDim2.new(0, 15, 0, 5),
+        BackgroundTransparency = 1,
+        Text = title,
+        TextColor3 = CurrentTheme.Accent,
+        Font = Enum.Font.GothamBold,
+        TextSize = 13,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        Parent = toast
+    })
+
+    Create("TextLabel", {
+        Size = UDim2.new(1, -20, 0, 35),
+        Position = UDim2.new(0, 15, 0, 25),
+        BackgroundTransparency = 1,
+        Text = message,
+        TextColor3 = CurrentTheme.Text,
+        Font = Enum.Font.Gotham,
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextWrapped = true,
+        Parent = toast
+    })
+
+    -- Animate In
+    Tween(toast, 0.25, Enum.EasingStyle.Quart, {Position = UDim2.new(1, -290, 1, -(#gui:GetChildren() * 80))})
+
+    task.delay(duration, function()
+        Tween(toast, 0.25, Enum.EasingStyle.Quart, {Position = UDim2.new(1, 10, 1, -10)})
+        task.wait(0.25)
+        toast:Destroy()
+    end)
+end
+
+-- [[ WINDOW MANAGEMENT ]] --
+function SyncUI:CreateWindow(config)
+    local title = config.Title or "SyncUI Window"
+    local size = config.Size or UDim2.new(0, 450, 0, 300)
+    
+    local gui = CoreGui:FindFirstChild("SyncUI_Main") or Create("ScreenGui", {Name = "SyncUI_Main", ResetOnSpawn = false}, CoreGui)
+    
+    local window = Create("Frame", {
+        Name = title,
+        Size = size,
+        Position = UDim2.new(0.5, -size.X.Offset/2, 0.5, -size.Y.Offset/2),
+        BackgroundColor3 = CurrentTheme.Background,
+        BorderSizePixel = 0,
+        Parent = gui,
+        ClipsDescendants = false
+    })
+    CreateRounded(window, 6)
+    
+    -- Title Bar
+    local titleBar = Create("Frame", {
+        Size = UDim2.new(1, 0, 0, 30),
+        BackgroundColor3 = CurrentTheme.Panel,
+        BorderSizePixel = 0,
+        Parent = window
+    })
+    CreateRounded(titleBar, 6)
+    Create("Frame", {Size = UDim2.new(1, 0, 0.5, 0), Position = UDim2.new(0,0,0.5,0), BackgroundColor3 = CurrentTheme.Panel, BorderSizePixel = 0, Parent = titleBar})
+
+    Create("TextLabel", {
+        Size = UDim2.new(1, -10, 1, 0),
+        Position = UDim2.new(0, 10, 0, 0),
+        BackgroundTransparency = 1,
+        Text = title,
+        TextColor3 = CurrentTheme.Text,
+        Font = Enum.Font.GothamBold,
+        TextSize = 12,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        Parent = titleBar
+    })
+
+    -- Container for Panels
+    local container = Create("Frame", {
+        Size = UDim2.new(1, 0, 1, -30),
+        Position = UDim2.new(0, 0, 0, 30),
+        BackgroundTransparency = 1,
+        Parent = window
+    })
+    Create("UIGridLayout", {
+        CellSize = UDim2.new(1, -20, 0, 250),
+        CellPadding = UDim2.new(0, 10, 0, 10),
+        Parent = container
+    })
+    Create("UIPadding", {PaddingTop = UDim.new(0, 10), PaddingLeft = UDim.new(0, 10), Parent = container})
+    
+    MakeDraggable(titleBar, window)
+
+    local WindowObj = {}
+    
+    function WindowObj:CreatePanel(pConfig)
+        local pTitle = pConfig.Title or "Panel"
+        
+        local panel = Create("Frame", {
+            BackgroundColor3 = CurrentTheme.Panel,
+            Parent = container
+        })
+        CreateRounded(panel, 4)
+        
+        Create("TextLabel", {
+            Size = UDim2.new(1, -10, 0, 25),
+            Position = UDim2.new(0, 10, 0, 0),
+            BackgroundTransparency = 1,
+            Text = pTitle,
+            TextColor3 = CurrentTheme.SubText,
+            Font = Enum.Font.GothamMedium,
+            TextSize = 11,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            Parent = panel
+        })
+        
+        local pContent = Create("Frame", {
+            Size = UDim2.new(1, -20, 1, -30),
+            Position = UDim2.new(0, 10, 0, 25),
+            BackgroundTransparency = 1,
+            Parent = panel
+        })
+        
+        Create("UIListLayout", {
+            Padding = UDim.new(0, 8),
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Parent = pContent
+        })
+        
+        local PanelObj = {}
+        
+        -- [[ COMPONENTS ]] --
+        
+        function PanelObj:AddToggle(cConfig)
+            local toggled = cConfig.Default or false
+            
+            local toggleFrame = Create("Frame", {
+                Size = UDim2.new(1, 0, 0, 30),
+                BackgroundColor3 = CurrentTheme.ComponentBg,
+                Parent = pContent
+            })
+            CreateRounded(toggleFrame, 4)
+            
+            Create("TextLabel", {
+                Size = UDim2.new(0.5, 0, 1, 0),
+                Position = UDim2.new(0, 10, 0, 0),
+                BackgroundTransparency = 1,
+                Text = cConfig.Title,
+                TextColor3 = CurrentTheme.Text,
+                Font = Enum.Font.Gotham,
+                TextSize = 12,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                Parent = toggleFrame
+            })
+            
+            local switchBg = Create("Frame", {
+                Size = UDim2.new(0, 30, 0, 16),
+                Position = UDim2.new(1, -35, 0.5, -8),
+                BackgroundColor3 = toggled and CurrentTheme.Accent or Color3.fromRGB(40,40,42),
+                Parent = toggleFrame
+            })
+            CreateRounded(switchBg, 8)
+            
+            local switchDot = Create("Frame", {
+                Size = UDim2.new(0, 12, 0, 12),
+                Position = toggled and UDim2.new(1, -14, 0.5, -6) or UDim2.new(0, 2, 0.5, -6),
+                BackgroundColor3 = Color3.fromRGB(255,255,255),
+                Parent = switchBg
+            })
+            CreateRounded(switchDot, 6)
+            
+            local button = Create("TextButton", {
+                Size = UDim2.new(1, 0, 1, 0),
+                BackgroundTransparency = 1,
+                Text = "",
+                Parent = toggleFrame
+            })
+            
+            local function toggle()
+                toggled = not toggled
+                if cConfig.Callback then cConfig.Callback(toggled) end
+                
+                Tween(switchBg, 0.2, Enum.EasingStyle.Quart, {BackgroundColor3 = toggled and CurrentTheme.Accent or Color3.fromRGB(40,40,42)})
+                Tween(switchDot, 0.2, Enum.EasingStyle.Quart, {Position = toggled and UDim2.new(1, -14, 0.5, -6) or UDim2.new(0, 2, 0.5, -6)})
+            end
+            
+            button.MouseButton1Click:Connect(toggle)
+            
+            return {
+                Set = function(state)
+                    if state ~= toggled then toggle() end
+                end,
+                Get = function() return toggled end
+            }
+        end
+        
+        function PanelObj:AddButton(cConfig)
+            local btn = Create("TextButton", {
+                Size = UDim2.new(1, 0, 0, 30),
+                BackgroundColor3 = CurrentTheme.Accent,
+                Text = cConfig.Title,
+                TextColor3 = Color3.fromRGB(0,0,0),
+                Font = Enum.Font.GothamBold,
+                TextSize = 12,
+                Parent = pContent
+            })
+            CreateRounded(btn, 4)
+            btn.MouseButton1Click:Connect(cConfig.Callback)
+            return btn
+        end
+        
+        return PanelObj
+    end
+    
+    return WindowObj
+end
+
+return SyncUI
